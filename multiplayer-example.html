@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Multiplayer Timer Game</title>
+    <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1/dist/sockjs.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/stompjs@2.3.3/lib/stomp.min.js"></script>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 800px; margin: 0 auto; padding: 20px; }
+        .room-section { border: 1px solid #ccc; padding: 20px; margin: 20px 0; border-radius: 8px; }
+        .timer-display { font-size: 48px; font-weight: bold; text-align: center; margin: 20px 0; }
+        .button { padding: 10px 20px; margin: 5px; background: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer; }
+        .button:hover { background: #0056b3; }
+        .button:disabled { background: #ccc; cursor: not-allowed; }
+        .player-list { background: #f8f9fa; padding: 15px; border-radius: 4px; margin: 10px 0; }
+        .results { background: #e9ecef; padding: 15px; border-radius: 4px; margin: 10px 0; }
+    </style>
+</head>
+<body>
+    <h1>Multiplayer Timer Game</h1>
+    
+    <!-- Room Creation -->
+    <div class="room-section">
+        <h2>Create Room</h2>
+        <select id="gameMode">
+            <option value="OFFLINE">Offline (Pass & Play)</option>
+            <option value="ONLINE">Online (Real-time)</option>
+        </select>
+        <input type="number" id="maxPlayers" value="4" min="2" max="8" placeholder="Max Players">
+        <button class="button" onclick="createRoom()">Create Room</button>
+    </div>
+
+    <!-- Join Room -->
+    <div class="room-section">
+        <h2>Join Room</h2>
+        <input type="text" id="roomCode" placeholder="Enter Room Code">
+        <button class="button" onclick="joinRoom()">Join Room</button>
+    </div>
+
+    <!-- Game Area -->
+    <div id="gameArea" class="room-section" style="display: none;">
+        <h2>Game Room: <span id="currentRoomCode"></span></h2>
+        <div class="player-list">
+            <h3>Players:</h3>
+            <div id="playersList"></div>
+        </div>
+        
+        <div id="gameControls">
+            <button class="button" id="startGameBtn" onclick="startGame()" style="display: none;">Start Game</button>
+            
+            <div id="timerSection" style="display: none;">
+                <h3>Target Time: <span id="targetTime"></span> seconds</h3>
+                <div class="timer-display" id="timerDisplay">0.00</div>
+                <button class="button" id="stopBtn" onclick="stopTimer()" disabled>Stop Timer</button>
+                <button class="button" id="startTimerBtn" onclick="startTimer()">Start Timer</button>
+            </div>
+        </div>
+
+        <div id="results" class="results" style="display: none;">
+            <h3>Results:</h3>
+            <div id="resultsList"></div>
+        </div>
+    </div>
+
+    <script>
+        let currentRoom = null;
+        let stompClient = null;
+        let timer = null;
+        let startTime = 0;
+        let isTimerRunning = false;
+
+        // API calls
+        async function createRoom() {
+            const gameMode = document.getElementById('gameMode').value;
+            const maxPlayers = parseInt(document.getElementById('maxPlayers').value);
+            
+            try {
+                const response = await fetch('/api/multiplayer/create-room', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ gameMode, maxPlayers })
+                });
+                
+                const data = await response.json();
+                if (data.room) {
+                    currentRoom = data.room;
+                    showGameArea();
+                    if (gameMode === 'ONLINE') {
+                        connectWebSocket();
+                    }
+                }
+            } catch (error) {
+                alert('Error creating room: ' + error.message);
+            }
+        }
+
+        async function joinRoom() {
+            const roomCode = document.getElementById('roomCode').value;
+            
+            try {
+                const response = await fetch('/api/multiplayer/join-room', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ roomCode })
+                });
+                
+                const data = await response.json();
+                if (data.room) {
+                    currentRoom = data.room;
+                    showGameArea();
+                    if (currentRoom.gameMode === 'ONLINE') {
+                        connectWebSocket();
+                    }
+                }
+            } catch (error) {
+                alert('Error joining room: ' + error.message);
+            }
+        }
+
+        async function startGame() {
+            try {
+                const response = await fetch(`/api/multiplayer/start-game/${currentRoom.id}`, {
+                    method: 'POST'
+                });
+                
+                const data = await response.json();
+                if (data.room) {
+                    currentRoom = data.room;
+                    showTimerSection();
+                }
+            } catch (error) {
+                alert('Error starting game: ' + error.message);
+            }
+        }
+
+        async function submitTime(actualTime) {
+            try {
+                const response = await fetch('/api/multiplayer/play', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ roomId: currentRoom.id, actualTime })
+                });
+                
+                const data = await response.json();
+                if (data.result) {
+                    checkGameCompletion();
+                }
+            } catch (error) {
+                alert('Error submitting time: ' + error.message);
+            }
+        }
+
+        async function checkGameCompletion() {
+            try {
+                const response = await fetch(`/api/multiplayer/room/${currentRoom.id}/results`);
+                const data = await response.json();
+                
+                if (data.isCompleted) {
+                    showResults(data.results);
+                }
+            } catch (error) {
+                console.error('Error checking completion:', error);
+            }
+        }
+
+        // Timer functions
+        function startTimer() {
+            startTime = Date.now();
+            isTimerRunning = true;
+            document.getElementById('startTimerBtn').disabled = true;
+            document.getElementById('stopBtn').disabled = false;
+            
+            timer = setInterval(() => {
+                const elapsed = (Date.now() - startTime) / 1000;
+                document.getElementById('timerDisplay').textContent = elapsed.toFixed(2);
+            }, 10);
+        }
+
+        function stopTimer() {
+            if (!isTimerRunning) return;
+            
+            clearInterval(timer);
+            isTimerRunning = false;
+            const actualTime = (Date.now() - startTime) / 1000;
+            
+            document.getElementById('stopBtn').disabled = true;
+            document.getElementById('startTimerBtn').disabled = true;
+            
+            submitTime(actualTime);
+        }
+
+        // WebSocket for online mode
+        function connectWebSocket() {
+            const socket = new SockJS('/ws');
+            stompClient = Stomp.over(socket);
+            
+            stompClient.connect({}, function(frame) {
+                stompClient.subscribe(`/topic/room/${currentRoom.id}`, function(message) {
+                    const data = JSON.parse(message.body);
+                    handleWebSocketMessage(data);
+                });
+            });
+        }
+
+        function handleWebSocketMessage(data) {
+            if (data.result) {
+                // Another player finished their turn
+                updatePlayersList();
+                checkGameCompletion();
+            }
+        }
+
+        // UI functions
+        function showGameArea() {
+            document.getElementById('gameArea').style.display = 'block';
+            document.getElementById('currentRoomCode').textContent = currentRoom.roomCode;
+            updatePlayersList();
+            
+            // Show start button only for host
+            if (currentRoom.hostUserId === 'current-user-id') { // Replace with actual user ID
+                document.getElementById('startGameBtn').style.display = 'block';
+            }
+        }
+
+        function showTimerSection() {
+            document.getElementById('timerSection').style.display = 'block';
+            document.getElementById('targetTime').textContent = currentRoom.targetTime.toFixed(2);
+            document.getElementById('startGameBtn').style.display = 'none';
+        }
+
+        function updatePlayersList() {
+            const playersList = document.getElementById('playersList');
+            playersList.innerHTML = currentRoom.playerNames.map(name => `<div>${name}</div>`).join('');
+        }
+
+        function showResults(results) {
+            document.getElementById('results').style.display = 'block';
+            const resultsList = document.getElementById('resultsList');
+            
+            resultsList.innerHTML = results.map((result, index) => 
+                `<div>
+                    <strong>${index + 1}. ${result.userName}</strong> - 
+                    Time: ${result.actualTime.toFixed(2)}s, 
+                    Difference: ${result.timeDifference.toFixed(2)}s
+                </div>`
+            ).join('');
+        }
+    </script>
+</body>
+</html>
