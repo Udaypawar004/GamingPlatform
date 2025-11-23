@@ -16,10 +16,12 @@ public class User {
     
     private String password;
     private String name;
-    private double balance = 0.0;
+    private double walletBalance = 0.0;
     private int freeAttemptsLeft = 3;
     private String level = "BEGINNER"; // BEGINNER, EASY, MEDIUM, HARD, PROFESSIONAL, ELITE
     private int totalGamesPlayed = 0;
+    private String kycStatus = "PENDING"; // PENDING, APPROVED, REJECTED
+    private String phone;
     private LocalDateTime createdAt = LocalDateTime.now();
     private LocalDateTime updatedAt = LocalDateTime.now();
 
@@ -44,8 +46,7 @@ public class User {
     public String getName() { return name; }
     public void setName(String name) { this.name = name; }
 
-    public double getBalance() { return balance; }
-    public void setBalance(double balance) { this.balance = balance; }
+
 
     public int getFreeAttemptsLeft() { return freeAttemptsLeft; }
     public void setFreeAttemptsLeft(int freeAttemptsLeft) { this.freeAttemptsLeft = freeAttemptsLeft; }
@@ -59,6 +60,15 @@ public class User {
     public String getLevel() { return level; }
     public void setLevel(String level) { this.level = level; }
 
+    public double getWalletBalance() { return walletBalance; }
+    public void setWalletBalance(double walletBalance) { this.walletBalance = walletBalance; }
+
     public int getTotalGamesPlayed() { return totalGamesPlayed; }
     public void setTotalGamesPlayed(int totalGamesPlayed) { this.totalGamesPlayed = totalGamesPlayed; }
+
+    public String getKycStatus() { return kycStatus; }
+    public void setKycStatus(String kycStatus) { this.kycStatus = kycStatus; }
+
+    public String getPhone() { return phone; }
+    public void setPhone(String phone) { this.phone = phone; }
 }

@@ -14,15 +14,21 @@ public class Payment {
     private String razorpayPaymentId;
     private double amount;
     private String status;
+    private String type; // "GAME_BET", "WALLET_TOPUP"
     private LocalDateTime createdAt = LocalDateTime.now();
 
     public Payment() {}
 
-    public Payment(String userId, String razorpayOrderId, double amount) {
+    public Payment(String userId, String razorpayOrderId, double amount, String type) {
         this.userId = userId;
         this.razorpayOrderId = razorpayOrderId;
         this.amount = amount;
         this.status = "PENDING";
+        this.type = type;
+    }
+    
+    public Payment(String userId, String razorpayOrderId, double amount) {
+        this(userId, razorpayOrderId, amount, "GAME_BET");
     }
 
     // Getters and Setters
@@ -43,6 +49,9 @@ public class Payment {
 
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
+
+    public String getType() { return type; }
+    public void setType(String type) { this.type = type; }
 
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }

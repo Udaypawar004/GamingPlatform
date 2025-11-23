@@ -77,10 +77,7 @@ public class AchievementService {
                     userAchievement.setCompleted(true);
                     userAchievement.setCompletedAt(LocalDateTime.now());
                     
-                    // Award coins
-                    User user = userService.getUserById(userId);
-                    user.setBalance(user.getBalance() + achievement.getRewardCoins());
-                    userService.saveUser(user);
+                    // Achievement rewards disabled in direct payment mode
                 }
                 
                 userAchievementRepository.save(userAchievement);

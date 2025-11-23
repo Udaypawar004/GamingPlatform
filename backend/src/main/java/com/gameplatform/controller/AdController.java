@@ -19,9 +19,8 @@ public class AdController {
     @PostMapping("/reward")
     public ResponseEntity<Map<String, Object>> claimAdReward(Authentication authentication) {
         try {
-            String email = authentication.getName();
-            Map<String, Object> result = userService.addAdReward(email, 50);
-            return ResponseEntity.ok(result);
+            // Ad rewards disabled in direct payment mode
+            return ResponseEntity.badRequest().body(Map.of("error", "Ad rewards not available in direct payment mode"));
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         }

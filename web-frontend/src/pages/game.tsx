@@ -1,20 +1,20 @@
 import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/router';
 import { gsap } from 'gsap';
-import { gameAPI, userAPI } from '../utils/api';
+import { gameAPI, userAPI, paymentAPI } from '../utils/api';
 import toast from 'react-hot-toast';
 import { ArrowLeft, Target, Clock, Coins, Trophy, Play, Square } from 'lucide-react';
 import Navbar from '../components/Navbar';
 
 interface User {
-  balance: number;
+  walletBalance: number;
   freeAttempts: number;
   level: string;
   marginOfError: number;
 }
 
 export default function Game() {
-  const [user, setUser] = useState<User>({ balance: 0, freeAttempts: 0, level: 'BEGINNER', marginOfError: 0.5 });
+  const [user, setUser] = useState<User>({ walletBalance: 0, freeAttempts: 0, level: 'BEGINNER', marginOfError: 0.5 });
   const [gameInfo, setGameInfo] = useState({
     targetTime: 0,
     marginOfError: 0.5,
@@ -22,7 +22,7 @@ export default function Game() {
   });
   
   const [gameState, setGameState] = useState<'setup' | 'ready' | 'running' | 'finished'>('setup');
-  const [coinsBet, setCoinsBet] = useState(10);
+  const [betAmount, setBetAmount] = useState(10);
   const [stopwatchTime, setStopwatchTime] = useState(0);
   const [targetTime, setTargetTime] = useState(0);
   const [playerTime, setPlayerTime] = useState(0);
@@ -78,9 +78,14 @@ export default function Game() {
     }
   };
 
-  const startGame = async () => {
-    if (user.freeAttempts <= 0 && user.balance < coinsBet) {
-      toast.error('Insufficient coins or free attempts');
+  const startGame = async (isFree = false) => {
+    if (isFree && user.freeAttempts <= 0) {
+      toast.error('No free attempts left');
+      return;
+    }
+    
+    if (!isFree && user.walletBalance < betAmount) {
+      toast.error('Insufficient wallet balance');
       return;
     }
     
@@ -118,19 +123,21 @@ export default function Game() {
   const finishGame = async (playerTime: number) => {
     setLoading(true);
     try {
-      const response = await gameAPI.play(coinsBet, gameInfo.targetTime, playerTime);
+      const response = await gameAPI.play(betAmount, gameInfo.targetTime, playerTime);
       
       const gameResult = response.data;
       setGameState('finished');
       
-      if (gameResult.reward > 0) {
-        toast.success(`Perfect timing! You won ${gameResult.reward} coins!`);
+      if (gameResult.payout > betAmount) {
+        toast.success(`Perfect timing! You won ₹${gameResult.payout.toFixed(2)}!`);
+      } else if (gameResult.payout > 0) {
+        toast.success(`Good timing! You got ₹${gameResult.payout.toFixed(2)}`);
       } else {
         toast.error(`Close! Off by ${gameResult.timeDifference.toFixed(2)}s`);
       }
       
       setUser({
-        balance: gameResult.newBalance,
+        walletBalance: gameResult.newWalletBalance,
         freeAttempts: gameResult.freeAttempts,
         level: user.level,
         marginOfError: user.marginOfError
@@ -142,6 +149,8 @@ export default function Game() {
     }
   };
 
+
+  
   const isWin = () => {
     const difference = Math.abs(playerTime - gameInfo.targetTime);
     return difference <= gameInfo.marginOfError;
@@ -181,8 +190,8 @@ export default function Game() {
               <div className="grid grid-cols-3 gap-4 mb-8">
                 <div className="gaming-card p-4">
                   <Coins className="w-8 h-8 text-gaming-yellow mx-auto mb-2" />
-                  <div className="text-sm text-gray-400">Your Coins</div>
-                  <div className="text-2xl font-bold text-gaming-yellow">{user.balance}</div>
+                  <div className="text-sm text-gray-400">Wallet</div>
+                  <div className="text-2xl font-bold text-gaming-yellow">₹{user.walletBalance.toFixed(2)}</div>
                 </div>
                 <div className="gaming-card p-4">
                   <Trophy className="w-8 h-8 text-gaming-green mx-auto mb-2" />
@@ -215,21 +224,21 @@ export default function Game() {
                 </div>
                 
                 <label className="block text-sm font-semibold text-gray-300 mb-4">
-                  Coins to Bet
+                  Bet Amount (₹)
                 </label>
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                   {[10, 25, 50, 100].map((amount) => (
                     <button
                       key={amount}
-                      onClick={() => setCoinsBet(amount)}
+                      onClick={() => setBetAmount(amount)}
                       className={`p-3 rounded-lg border-2 transition-all ${
-                        coinsBet === amount
+                        betAmount === amount
                           ? 'border-gaming-yellow bg-gaming-yellow/20 text-gaming-yellow'
                           : 'border-white/20 bg-white/5 hover:border-gaming-yellow/50 text-white'
                       }`}
                     >
                       <Coins className="w-5 h-5 mx-auto mb-1" />
-                      <div className="font-bold">{amount}</div>
+                      <div className="font-bold">₹{amount}</div>
                     </button>
                   ))}
                 </div>
@@ -238,8 +247,8 @@ export default function Game() {
               <div className="space-y-4">
                 <button
                   onClick={() => {
-                    setCoinsBet(0);
-                    startGame();
+                    setBetAmount(0);
+                    startGame(true);
                   }}
                   className="w-full gaming-button px-8 py-3 text-lg font-bold gaming-font neon-glow"
                   disabled={user.freeAttempts <= 0}
@@ -248,12 +257,21 @@ export default function Game() {
                 </button>
                 
                 <button
-                  onClick={startGame}
+                  onClick={() => startGame(false)}
                   className="w-full gaming-button px-8 py-3 text-lg font-bold gaming-font neon-glow"
-                  disabled={user.balance < coinsBet}
+                  disabled={user.walletBalance < betAmount}
                 >
-                  PLAY FOR {coinsBet} COINS
+                  PLAY FOR ₹{betAmount}
                 </button>
+                
+                {user.walletBalance < betAmount && (
+                  <button
+                    onClick={() => router.push('/wallet')}
+                    className="w-full px-4 py-3 bg-gaming-purple/20 hover:bg-gaming-purple/30 rounded-lg transition-colors text-gaming-purple border border-gaming-purple/50"
+                  >
+                    Add Money to Wallet
+                  </button>
+                )}
               </div>
             </div>
           </div>
@@ -276,7 +294,7 @@ export default function Game() {
                   </div>
                   <div className="flex items-center space-x-2 text-gaming-yellow">
                     <Coins className="w-4 h-4" />
-                    <span>{coinsBet} coins bet</span>
+                    <span>₹{betAmount} bet</span>
                   </div>
                 </div>
                 <div className="flex items-center space-x-2 text-gaming-blue">
@@ -372,8 +390,8 @@ export default function Game() {
                 </span>
               </div>
               <div className="flex justify-between">
-                <span>Coins Bet:</span>
-                <span className="font-bold text-gaming-yellow">{coinsBet}</span>
+                <span>Amount Bet:</span>
+                <span className="font-bold text-gaming-yellow">₹{betAmount}</span>
               </div>
             </div>
 

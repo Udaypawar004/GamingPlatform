@@ -1,0 +1,242 @@
+openapi: 3.0.3
+info:
+  title: Gaming Wallet API
+  description: Production-grade multi-balance wallet system for gaming platform
+  version: 1.0.0
+  contact:
+    name: Gaming Platform Team
+    email: dev@gamingplatform.com
+
+servers:
+  - url: https://api.gamingplatform.com/v1
+    description: Production server
+  - url: https://staging-api.gamingplatform.com/v1
+    description: Staging server
+
+security:
+  - bearerAuth: []
+
+paths:
+  /api/wallet:
+    get:
+      summary: Get wallet balances
+      description: Returns all balance types for the authenticated user
+      responses:
+        '200':
+          description: Wallet balances retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WalletResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/wallet/transactions:
+    get:
+      summary: Get transaction history
+      description: Paginated transaction history with optional filters
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 0
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+            maximum: 100
+        - name: type
+          in: query
+          schema:
+            type: string
+            enum: [DEPOSIT, PURCHASE, WITHDRAWAL, REFUND, PROMO]
+      responses:
+        '200':
+          description: Transaction history retrieved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransactionHistoryResponse'
+
+  /api/wallet/deposit:
+    post:
+      summary: Create deposit intent
+      description: Initiates a deposit transaction
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DepositRequest'
+      responses:
+        '200':
+          description: Deposit intent created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DepositResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /api/wallet/spend:
+    post:
+      summary: Spend from wallet
+      description: Atomic spend operation with idempotency
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SpendRequest'
+      responses:
+        '200':
+          description: Spend completed successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SpendResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '402':
+          description: Insufficient balance
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/wallet/lock:
+    post:
+      summary: Lock funds for contest
+      description: Temporarily lock funds for tournament entry
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LockFundsRequest'
+      responses:
+        '200':
+          description: Funds locked successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LockFundsResponse'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    WalletResponse:
+      type: object
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        currency:
+          type: string
+          example: "INR"
+        balances:
+          type: object
+          properties:
+            real_money:
+              $ref: '#/components/schemas/Balance'
+            coins:
+              $ref: '#/components/schemas/Balance'
+            gems:
+              $ref: '#/components/schemas/Balance'
+            bonus:
+              $ref: '#/components/schemas/Balance'
+            locked:
+              $ref: '#/components/schemas/Balance'
+
+    Balance:
+      type: object
+      properties:
+        balance_type:
+          type: string
+        amount:
+          type: integer
+          description: Amount in smallest unit (paise for INR)
+        amount_display:
+          type: string
+          description: Formatted amount for display
+
+    DepositRequest:
+      type: object
+      required:
+        - amount
+        - method
+        - idempotency_key
+      properties:
+        amount:
+          type: number
+          minimum: 10
+          description: Amount in major currency unit (rupees)
+        method:
+          type: string
+          enum: [UPI, CARD, NETBANKING]
+        idempotency_key:
+          type: string
+          maxLength: 255
+
+    SpendRequest:
+      type: object
+      required:
+        - amount
+        - balance_type
+        - purpose
+        - idempotency_key
+      properties:
+        amount:
+          type: number
+          minimum: 0.01
+        balance_type:
+          type: string
+          enum: [real_money, coins, gems, bonus]
+        purpose:
+          type: string
+          maxLength: 255
+        idempotency_key:
+          type: string
+          maxLength: 255
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+        error_code:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+
+  responses:
+    BadRequest:
+      description: Invalid request parameters
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    
+    Unauthorized:
+      description: Authentication required
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    
+    InternalError:
+      description: Internal server error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'

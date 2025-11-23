@@ -67,8 +67,16 @@ export const achievementAPI = {
   getAchievements: () => api.get('/api/achievements'),
 };
 
-export const adAPI = {
-  claimReward: () => api.post('/api/ads/reward'),
+// Ad rewards disabled in direct payment mode
+
+export const paymentAPI = {
+  createWalletOrder: (amount: number) =>
+    api.post('/api/payment/create-wallet-order', { amount }),
+  
+  verifyPayment: (orderId: string, paymentId: string, signature: string) =>
+    api.post('/api/payment/verify', { orderId, paymentId, signature }),
+  
+  getHistory: () => api.get('/api/payment/history'),
 };
 
 export const multiplayerAPI = {

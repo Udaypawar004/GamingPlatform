@@ -139,11 +139,7 @@ public class UserService {
         return userRepository.save(user);
     }
 
-    public User updateBalance(String userId, double amount) {
-        User user = userRepository.findById(userId).orElseThrow(() -> new RuntimeException("User not found"));
-        user.setBalance(user.getBalance() + amount);
-        return saveUser(user);
-    }
+
     
     public Map<String, Object> googleAuth(Map<String, String> googleUser) {
         String email = googleUser.get("email");
@@ -205,17 +201,7 @@ public class UserService {
         return getUserInfo(updatedUser);
     }
     
-    public Map<String, Object> addAdReward(String email, double reward) {
-        User user = getUserByEmail(email);
-        user.setBalance(user.getBalance() + reward);
-        User updatedUser = saveUser(user);
-        
-        Map<String, Object> response = Map.of(
-            "newBalance", updatedUser.getBalance(),
-            "reward", reward
-        );
-        return response;
-    }
+
     
     private double getMarginOfErrorByLevel(String level) {
         switch (level) {
@@ -234,7 +220,8 @@ public class UserService {
         userInfo.put("id", user.getId());
         userInfo.put("name", user.getName());
         userInfo.put("email", user.getEmail());
-        userInfo.put("balance", user.getBalance());
+
+        userInfo.put("walletBalance", user.getWalletBalance());
         userInfo.put("freeAttempts", user.getFreeAttemptsLeft());
         userInfo.put("totalGames", user.getTotalGamesPlayed());
         userInfo.put("level", user.getLevel());

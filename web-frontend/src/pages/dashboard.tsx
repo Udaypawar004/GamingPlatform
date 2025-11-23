@@ -24,7 +24,7 @@ interface User {
   id: string;
   name: string;
   email: string;
-  balance: number;
+  walletBalance: number;
   freeAttempts: number;
   totalGames: number;
   level: string;
@@ -33,7 +33,7 @@ interface User {
 export default function Dashboard() {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
-  const [showAdModal, setShowAdModal] = useState(false);
+
   const router = useRouter();
   
   const headerRef = useRef<HTMLDivElement>(null);
@@ -86,22 +86,7 @@ export default function Dashboard() {
     router.push('/game');
   };
 
-  const handleWatchAd = () => {
-    setShowAdModal(true);
-  };
 
-  const handleAdComplete = async (reward: number) => {
-    try {
-      const response = await userAPI.getProfile();
-      setUser(response.data);
-      toast.success(`+${reward} coins earned!`);
-    } catch (error) {
-      if (user) {
-        setUser({ ...user, balance: user.balance + reward });
-        toast.success(`+${reward} coins earned!`);
-      }
-    }
-  };
 
   if (loading) {
     return (
@@ -129,8 +114,8 @@ export default function Dashboard() {
       <div ref={statsRef} className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
         <div className="gaming-card p-6 text-center">
           <Coins className="w-8 h-8 text-gaming-yellow mx-auto mb-2" />
-          <h3 className="text-lg font-semibold gaming-font">Coins</h3>
-          <p className="text-3xl font-bold text-gaming-yellow">{user?.balance || 0}</p>
+          <h3 className="text-lg font-semibold gaming-font">Wallet Balance</h3>
+          <p className="text-3xl font-bold text-gaming-yellow">₹{user?.walletBalance?.toFixed(2) || '0.00'}</p>
         </div>
         
         <div className="gaming-card p-6 text-center">
@@ -155,12 +140,7 @@ export default function Dashboard() {
           onClick={handlePlayGame}
         />
         
-        <GameCard
-          title="Watch Ad"
-          description="Earn free coins by watching ads"
-          icon={<Video className="w-12 h-12" />}
-          onClick={handleWatchAd}
-        />
+
         
         <GameCard
           title="Game History"
@@ -184,6 +164,13 @@ export default function Dashboard() {
         />
         
         <GameCard
+          title="My Wallet"
+          description="Add money and manage balance"
+          icon={<Coins className="w-12 h-12" />}
+          onClick={() => router.push('/wallet')}
+        />
+        
+        <GameCard
           title="Multiplayer"
           description="Play with friends in real-time"
           icon={<Users className="w-12 h-12" />}
@@ -202,11 +189,7 @@ export default function Dashboard() {
         </button>
       </div>
 
-        <AdModal
-          isOpen={showAdModal}
-          onClose={() => setShowAdModal(false)}
-          onComplete={handleAdComplete}
-        />
+
       </div>
     </div>
   );

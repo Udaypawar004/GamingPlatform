@@ -34,6 +34,10 @@ public class JwtUtil {
         return extractClaims(token).getSubject();
     }
 
+    public String extractUsername(String token) {
+        return extractEmail(token);
+    }
+
     public boolean validateToken(String token, String email) {
         try {
             String tokenEmail = extractEmail(token);

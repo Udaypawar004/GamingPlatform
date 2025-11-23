@@ -15,6 +15,8 @@ public class GamePlayRequest {
     @NotNull
     @DecimalMin(value = "0.0", message = "Actual time must be positive")
     private Double actualTime;
+    
+    private String paymentId; // For paid games
 
     public GamePlayRequest() {}
 
@@ -32,4 +34,7 @@ public class GamePlayRequest {
     
     public Double getActualTime() { return actualTime; }
     public void setActualTime(Double actualTime) { this.actualTime = actualTime; }
+    
+    public String getPaymentId() { return paymentId; }
+    public void setPaymentId(String paymentId) { this.paymentId = paymentId; }
 }

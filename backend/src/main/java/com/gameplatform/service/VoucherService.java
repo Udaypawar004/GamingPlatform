@@ -50,30 +50,8 @@ public class VoucherService {
             throw new RuntimeException("Voucher usage limit exceeded");
         }
 
-        // Calculate amount
-        double redeemAmount = voucher.getAmount();
-        if ("PERCENTAGE".equals(voucher.getType())) {
-            redeemAmount = user.getBalance() * (voucher.getAmount() / 100);
-        }
-
-        // Update user balance
-        user.setBalance(user.getBalance() + redeemAmount);
-        userService.saveUser(user);
-
-        // Update voucher usage
-        voucher.setUsedCount(voucher.getUsedCount() + 1);
-        voucherRepository.save(voucher);
-
-        // Save redemption record
-        VoucherRedemption redemption = new VoucherRedemption(
-            user.getId(), voucher.getId(), voucher.getCode(), redeemAmount);
-        redemptionRepository.save(redemption);
-
-        Map<String, Object> response = new HashMap<>();
-        response.put("message", "Voucher redeemed successfully");
-        response.put("amountAdded", redeemAmount);
-        response.put("newBalance", user.getBalance());
-        return response;
+        // Voucher system disabled - direct payment model only
+        throw new RuntimeException("Voucher system not available in direct payment mode");
     }
 
     public List<VoucherRedemption> getUserRedemptions(String userEmail) {

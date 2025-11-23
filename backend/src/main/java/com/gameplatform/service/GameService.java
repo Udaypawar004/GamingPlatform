@@ -29,21 +29,16 @@ public class GameService {
         User user = userService.getUserByEmail(userEmail);
         boolean isFreeAttempt = false;
 
-        // Check if it's a free attempt (betAmount is 0 or user chooses free attempt)
+        // Check if it's a free attempt
         if (request.getBetAmount() == 0) {
             if (user.getFreeAttemptsLeft() <= 0) {
                 throw new RuntimeException("No free attempts left");
             }
             isFreeAttempt = true;
-        }
-
-        // Validate paid attempt
-        if (!isFreeAttempt) {
-            if (request.getBetAmount() < 10) {
-                throw new RuntimeException("Minimum bet amount is ₹10");
-            }
-            if (user.getBalance() < request.getBetAmount()) {
-                throw new RuntimeException("Insufficient balance");
+        } else {
+            // For paid games, check wallet balance
+            if (user.getWalletBalance() < request.getBetAmount()) {
+                throw new RuntimeException("Insufficient wallet balance");
             }
         }
 
@@ -55,7 +50,8 @@ public class GameService {
         if (isFreeAttempt) {
             user.setFreeAttemptsLeft(user.getFreeAttemptsLeft() - 1);
         } else {
-            user.setBalance(user.getBalance() - request.getBetAmount());
+            // Deduct from wallet
+            user.setWalletBalance(user.getWalletBalance() - request.getBetAmount());
         }
         
         // Update total games played and level
@@ -68,9 +64,12 @@ public class GameService {
         // Calculate time difference and reward based on user level
         double timeDifference = Math.abs(roundedActualTime - targetTime);
         double marginOfError = getMarginOfErrorByLevel(user.getLevel());
-        double reward = calculateRewardByTiming(request.getBetAmount(), timeDifference, marginOfError);
-        if (reward > 0) {
-            user.setBalance(user.getBalance() + reward);
+        double rewardMultiplier = calculateRewardMultiplier(timeDifference, marginOfError);
+        double totalPayout = isFreeAttempt ? 0 : request.getBetAmount() * rewardMultiplier;
+        
+        // Add payout to wallet for paid games
+        if (!isFreeAttempt && totalPayout > 0) {
+            user.setWalletBalance(user.getWalletBalance() + totalPayout);
         }
 
         // Save user updates
@@ -81,16 +80,20 @@ public class GameService {
         session.setTargetTime(targetTime);
         session.setActualTime(roundedActualTime);
         session.setTimeDifference(timeDifference);
-        session.setWinnings(reward);
-        session.setWon(reward > 0);
+        session.setWinnings(totalPayout);
+        session.setWon(totalPayout > request.getBetAmount());
+        if (!isFreeAttempt) {
+            session.setPaymentId(request.getPaymentId());
+        }
         gameSessionRepository.save(session);
         
         // Update achievements
         updateUserAchievements(user, session);
 
         Map<String, Object> response = new HashMap<>();
-        response.put("reward", reward);
-        response.put("newBalance", user.getBalance());
+        response.put("payout", totalPayout);
+        response.put("rewardMultiplier", rewardMultiplier);
+        response.put("newWalletBalance", user.getWalletBalance());
         response.put("freeAttempts", user.getFreeAttemptsLeft());
         response.put("session", session);
         response.put("timeDifference", timeDifference);
@@ -105,22 +108,20 @@ public class GameService {
         return gameSessionRepository.findByUserIdOrderByPlayedAtDesc(user.getId());
     }
 
-    private double calculateRewardByTiming(double betAmount, double timeDifference, double marginOfError) {
-        if (betAmount == 0) return 0;
+    private double calculateRewardMultiplier(double timeDifference, double marginOfError) {
+        // Perfect timing (within margin): 150% bonus (2.5x payout)
+        if (timeDifference <= marginOfError) return 2.5;
         
-        // Perfect timing (within margin): 150% bonus
-        if (timeDifference <= marginOfError) return betAmount * 2.5;
+        // Close timing (within 1.5x margin): 100% bonus (2.0x payout)
+        if (timeDifference <= marginOfError * 1.5) return 2.0;
         
-        // Close timing (within 1.5x margin): 100% bonus  
-        if (timeDifference <= marginOfError * 1.5) return betAmount * 2.0;
+        // Good timing (within 2x margin): 80% bonus (1.8x payout)
+        if (timeDifference <= marginOfError * 2) return 1.8;
         
-        // Good timing (within 2x margin): 80% bonus
-        if (timeDifference <= marginOfError * 2) return betAmount * 1.8;
+        // Acceptable timing (within 3x margin): 30% bonus (1.3x payout)
+        if (timeDifference <= marginOfError * 3) return 1.3;
         
-        // Acceptable timing (within 3x margin): 30% bonus
-        if (timeDifference <= marginOfError * 3) return betAmount * 1.3;
-        
-        // Outside tolerance: no reward
+        // Outside tolerance: lose bet (0x payout)
         return 0;
     }
     
@@ -161,8 +162,10 @@ public class GameService {
             int totalGames = (int) gameSessionRepository.countByUserId(user.getId());
             achievementService.updateAchievementProgress(user.getId(), "GAMES_PLAYED", totalGames);
             
-            // Update coins won achievement
-            achievementService.updateAchievementProgress(user.getId(), "COINS_WON", (int) user.getBalance());
+            // Update total winnings achievement
+            double totalWinnings = gameSessionRepository.findByUserId(user.getId())
+                .stream().mapToDouble(GameSession::getWinnings).sum();
+            achievementService.updateAchievementProgress(user.getId(), "COINS_WON", (int) totalWinnings);
             
             // Calculate accuracy for this session based on margin of error
             double marginOfError = getMarginOfErrorByLevel(user.getLevel());
@@ -208,7 +211,6 @@ public class GameService {
             entry.put("name", user.getName());
             entry.put("totalGames", totalGames);
             entry.put("totalWinnings", totalWinnings);
-            entry.put("balance", user.getBalance());
             return entry;
         }).toList();
     }

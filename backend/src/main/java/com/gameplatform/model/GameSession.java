@@ -17,6 +17,7 @@ public class GameSession {
     private double winnings;
     private boolean isWon;
     private boolean isFreeAttempt;
+    private String paymentId; // Reference to payment for paid games
     private LocalDateTime playedAt = LocalDateTime.now();
 
     public GameSession() {}
@@ -54,6 +55,9 @@ public class GameSession {
 
     public boolean isFreeAttempt() { return isFreeAttempt; }
     public void setFreeAttempt(boolean freeAttempt) { this.isFreeAttempt = freeAttempt; }
+
+    public String getPaymentId() { return paymentId; }
+    public void setPaymentId(String paymentId) { this.paymentId = paymentId; }
 
     public LocalDateTime getPlayedAt() { return playedAt; }
     public void setPlayedAt(LocalDateTime playedAt) { this.playedAt = playedAt; }

@@ -21,14 +21,14 @@ public class PaymentController {
     @Autowired
     private JwtUtil jwtUtil;
 
-    @PostMapping("/create-order")
-    public ResponseEntity<Map<String, Object>> createOrder(
+    @PostMapping("/create-wallet-order")
+    public ResponseEntity<Map<String, Object>> createWalletOrder(
             @RequestHeader("Authorization") String token,
             @RequestBody Map<String, Double> request) {
         try {
             String email = jwtUtil.extractEmail(token.substring(7));
             double amount = request.get("amount");
-            Map<String, Object> response = paymentService.createOrder(email, amount);
+            Map<String, Object> response = paymentService.createWalletTopupOrder(email, amount);
             return ResponseEntity.ok(response);
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));

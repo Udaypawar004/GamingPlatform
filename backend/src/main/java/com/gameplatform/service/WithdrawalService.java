@@ -22,34 +22,8 @@ public class WithdrawalService {
     private UserService userService;
 
     public Map<String, Object> requestWithdrawal(String userEmail, WithdrawRequest request) {
-        User user = userService.getUserByEmail(userEmail);
-
-        // Validate balance
-        if (user.getBalance() < request.getAmount()) {
-            throw new RuntimeException("Insufficient balance");
-        }
-
-        // Validate minimum withdrawal
-        if (request.getAmount() < 10) {
-            throw new RuntimeException("Minimum withdrawal amount is ₹10");
-        }
-
-        // Deduct amount from user balance
-        user.setBalance(user.getBalance() - request.getAmount());
-        userService.saveUser(user);
-
-        // Create withdrawal request
-        Withdrawal withdrawal = new Withdrawal(user.getId(), request.getAmount(), request.getUpiId());
-        withdrawalRepository.save(withdrawal);
-
-        Map<String, Object> response = new HashMap<>();
-        response.put("message", "Withdrawal request submitted successfully");
-        response.put("withdrawalId", withdrawal.getId());
-        response.put("amount", request.getAmount());
-        response.put("upiId", request.getUpiId());
-        response.put("status", withdrawal.getStatus());
-        response.put("newBalance", user.getBalance());
-        return response;
+        // Withdrawal system disabled in direct payment mode
+        throw new RuntimeException("Withdrawal system not available in direct payment mode");
     }
 
     public List<Withdrawal> getUserWithdrawals(String userEmail) {
@@ -65,13 +39,7 @@ public class WithdrawalService {
         withdrawal.setProcessedAt(LocalDateTime.now());
         withdrawalRepository.save(withdrawal);
 
-        // If failed, refund to user
-        if ("FAILED".equals(status)) {
-            User user = userService.getUserByEmail(
-                userService.getUserById(withdrawal.getUserId()).getEmail());
-            user.setBalance(user.getBalance() + withdrawal.getAmount());
-            userService.saveUser(user);
-        }
+        // Refund logic disabled in direct payment mode
 
         Map<String, Object> response = new HashMap<>();
         response.put("message", "Withdrawal " + status.toLowerCase());
